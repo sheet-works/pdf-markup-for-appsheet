@@ -47,6 +47,8 @@ If you'd rather not copy the app, `share/Code.gs` and `share/Page.html` are the 
 - On free Google accounts, Google puts a bar at the top of the page: "This application was created by a Google Apps Script user". You can close it. It can't be removed.
 - The marked PDF shows in the app straight away. Typed notes show in the Notes list after a sync.
 - Deploying and the "unverified" screen happen once per copy.
+- On Android, if Chrome on the phone is signed in to more than one Google account, Google can show "Page not found" instead of the mark-up page. That's a known Google Apps Script issue, not AppSheet. With Chrome signed in to one account it opens fine.
+- The app's Open mark up page action ends its link with `&go=1` so the link doesn't end in `.pdf`. Without that, the AppSheet Android app downloads the link as a PDF instead of opening the page. Keep it if you copy the action into your own app.
 - Anyone who has an order's Mark up link can open and mark up that one order. Treat the link like the order itself.
 
 ## Tested
@@ -54,10 +56,10 @@ If you'd rather not copy the app, `share/Code.gs` and `share/Page.html` are the 
 - iPhone, AppSheet app: draw, zoom, typed note, save.
 - Mac, Chrome, AppSheet in the browser: opens in a new tab, save, Marked updates with no sync.
 - Mac, Brave with Shields on: opens, save, Marked updates with no sync.
-- Android (Samsung), the page in the phone's browser.
+- Android (Samsung): the page opens and saves. From the AppSheet Android app it hit the two-accounts issue under Limits on a phone whose Chrome has two Google accounts.
 - A cold copy from a second Google account using the steps above: deploy, Set up, mark up and save all worked, and Marked updated with no sync.
 
-Not yet tested: Windows, and the AppSheet Android app opening the page.
+Not yet tested: Windows, and the AppSheet Android app on a phone with one Google account in Chrome.
 
 ## Developing
 
