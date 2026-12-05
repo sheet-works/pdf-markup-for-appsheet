@@ -56,10 +56,11 @@ If you'd rather not copy the app, `share/Code.gs` and `share/Page.html` are the 
 - iPhone, AppSheet app: draw, zoom, typed note, save.
 - Mac, Chrome, AppSheet in the browser: opens in a new tab, save, Marked updates with no sync.
 - Mac, Brave with Shields on: opens, save, Marked updates with no sync.
+- Windows 11 laptop, Chrome, AppSheet in the browser: opens in a new tab, save, file in Drive.
 - Android (Samsung), AppSheet app: works, apart from the two-accounts limit above (that phone's Chrome had two accounts).
 - A cold copy from a second Google account using the steps above: deploy, Set up, mark up and save all worked, and Marked updated with no sync.
 
-Not yet tested: Windows, and the AppSheet Android app on a phone with one Google account in Chrome.
+Not yet tested: Brave on Windows, and the AppSheet Android app on a phone with one Google account in Chrome.
 
 ## Developing
 
