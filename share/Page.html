@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{touch-action:pan-x pan-y;height:100%;overflow:hidden}
+body{height:100%;display:flex;flex-direction:column;overflow:hidden}
+html,body{margin:0;background:#d9d9d6;color:#1b1b1b;font:16px -apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+#top{flex:none;z-index:5;display:flex;align-items:center;gap:10px;padding:10px 14px;background:#fff;border-bottom:1px solid #c9c9c6}
+#title{font-weight:600;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+#state{font-size:14px;color:#5f5f5c;white-space:nowrap}
+#pages{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;padding:10px 6px 120px}
+.pg{position:relative;margin:0 auto 10px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.pg .in{position:absolute;left:0;top:0;transform-origin:0 0}
+.pg canvas{position:absolute;left:0;top:0;width:100%;height:100%}
+.pg .ink{touch-action:none}
+body.move .pg .ink{pointer-events:none}
+.tb{position:absolute;min-width:40px;min-height:1.6em;padding:1px 4px 1px 22px;border:2px dashed #c62828;background:rgba(255,255,255,.8);border-radius:4px}
+.tb .txt{display:block;color:#c62828;line-height:1.2;white-space:pre;font-family:Helvetica,Arial,sans-serif}
+#edit{position:fixed;left:0;right:0;top:0;z-index:8;display:none;gap:8px;align-items:flex-start;padding:10px;background:#fff;border-bottom:2px solid #c62828;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+#edit textarea{flex:1;min-height:52px;max-height:30vh;font:17px -apple-system,"Segoe UI",Roboto,Arial,sans-serif;border:1px solid #9e9e9b;border-radius:6px;padding:8px;resize:none}
+#edit button{min-width:84px;min-height:52px;border:0;border-radius:6px;background:#2b2b29;color:#fff;font:600 17px -apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.tb .grip{position:absolute;left:0;top:0;bottom:0;width:20px;cursor:move;touch-action:none;background:repeating-linear-gradient(0deg,#c62828 0 2px,transparent 2px 5px) center/8px 60% no-repeat}
+.tb.done{border-color:transparent;background:transparent}
+.tb.done .grip{display:none}
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#2b2b29}
+#bar button{flex:1;min-height:58px;border:0;border-radius:6px;background:#3d3d3a;color:#f2f2ef;font:600 16px -apple-system,"Segoe UI",Roboto,Arial,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+#bar button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#bar button.on{background:#f2f2ef;color:#2b2b29}
+#bar button#save{background:#c62828;color:#fff}
+#bar button#save.saved{background:#2e7d32}
+#bar button:disabled{opacity:.45}
+#msg{position:absolute;left:12px;right:12px;bottom:calc(100% + 14px);z-index:7;display:none;padding:14px 16px;border-radius:8px;background:#1b1b1b;color:#fff;font-size:16px;line-height:1.35;text-align:center}
+#msg.ok{background:#2e7d32}
+#msg.bad{background:#b71c1c}
+#log{display:none;flex:none;max-height:40%;overflow:auto;white-space:pre-wrap;font:12px ui-monospace,Menlo,monospace;padding:8px 12px 140px}
+</style>
+</head>
+<body>
+<div id="top"><div id="title"></div><div id="state">Loading...</div></div>
+<div id="pages"></div>
+<div id="log"></div>
+<div id="edit"><textarea id="note" placeholder="Type the note"></textarea><button id="done">Done</button></div>
+<div id="bar">
+  <div id="msg"></div>
+  <button id="pen" class="on" disabled><svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg>Pen</button>
+  <button id="text" disabled><svg viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>Text</button>
+  <button id="undo" disabled><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg>Undo</button>
+  <button id="save" disabled><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>Save</button>
+</div>
+<script>
+var ORDER = <?!= JSON.stringify(order) ?>;
+</script>
+<script>
+// GENERATED from markup-core.js by build.js - edit that file, not this one.
+// PDF markup - the pure parts (no Google services). ES5 so the same file runs in Apps Script (Rhino) and the page.
+// Each function has tests in test-markup.js.
+
+// The app writes "<folder>/<ID>.Marked.<YYYYMMDD_HHMMSS>.pdf". Accept only that exact shape for THIS order.
+function markedName(id, path) {
+  id = String(id == null ? '' : id); path = String(path == null ? '' : path);
+  if (!id) return null;
+  var slash = path.lastIndexOf('/');
+  if (slash < 1) return null;
+  var folder = path.slice(0, slash), name = path.slice(slash + 1);
+  if (folder.indexOf('/') !== -1 || folder === '.' || folder === '..') return null;
+  var prefix = id + '.Marked.';
+  if (name.indexOf(prefix) !== 0) return null;
+  if (!/^\d{8}_\d{6}\.pdf$/.test(name.slice(prefix.length))) return null;
+  return { folder: folder, name: name };
+}
+
+// Secret link check: long enough, same length, compared without stopping early.
+function keyOk(rowKey, given) {
+  var a = String(rowKey == null ? '' : rowKey), b = String(given == null ? '' : given);
+  if (a.length < 20 || a.length !== b.length) return false;
+  var diff = 0;
+  for (var i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+// An AppSheet file cell is a path relative to the sheet's folder, e.g. "Orders_Files/x.pdf".
+function splitPath(cell) {
+  var s = String(cell == null ? '' : cell).trim();
+  if (s === '' || s.indexOf(':') !== -1 || s.charAt(0) === '/') return null;
+  var parts = s.split('/');
+  for (var i = 0; i < parts.length; i++) if (parts[i] === '' || parts[i] === '.' || parts[i] === '..') return null;
+  return { folders: parts.slice(0, -1), name: parts[parts.length - 1] };
+}
+
+// Fewer points for the same line (Ramer-Douglas-Peucker); keeps the ends and real corners.
+function simplify(pts, tol) {
+  if (!pts || pts.length < 3) return (pts || []).slice();
+  var keep = [];
+  for (var k = 0; k < pts.length; k++) keep.push(false);
+  keep[0] = keep[pts.length - 1] = true;
+  var stack = [[0, pts.length - 1]];
+  while (stack.length) {
+    var seg = stack.pop(), a = seg[0], b = seg[1], maxD = -1, idx = -1;
+    var ax = pts[a][0], ay = pts[a][1], bx = pts[b][0], by = pts[b][1];
+    var dx = bx - ax, dy = by - ay, len = Math.sqrt(dx * dx + dy * dy);
+    for (var i = a + 1; i < b; i++) {
+      var d = len === 0 ? Math.sqrt(Math.pow(pts[i][0] - ax, 2) + Math.pow(pts[i][1] - ay, 2))
+                        : Math.abs(dy * pts[i][0] - dx * pts[i][1] + bx * ay - by * ax) / len;
+      if (d > maxD) { maxD = d; idx = i; }
+    }
+    if (maxD > tol) { keep[idx] = true; stack.push([a, idx], [idx, b]); }
+  }
+  var out = [];
+  for (var j = 0; j < pts.length; j++) if (keep[j]) out.push(pts[j]);
+  return out;
+}
+
+function num_(n) { var r = Math.round(n * 100) / 100; return String(r === 0 ? 0 : r); }
+
+// PDF-point stroke -> SVG path for pdf-lib's drawSvgPath(path, {x: ox, y: oy}) (SVG y runs down).
+function svgPath(pts, ox, oy) {
+  if (!pts || !pts.length) return '';
+  var out = [];
+  for (var i = 0; i < pts.length; i++) out.push((i ? 'L ' : 'M ') + num_(pts[i][0] - ox) + ' ' + num_(oy - pts[i][1]));
+  if (pts.length === 1) out.push('L ' + num_(pts[0][0] - ox + 0.01) + ' ' + num_(oy - pts[0][1]));
+  return out.join(' ');
+}
+
+// The built-in PDF font covers WinAnsi only (plain letters, Western accents, curly quotes, dashes...).
+var WIN_EXTRA_ = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ';
+function needsFullFont(text) {
+  var s = String(text == null ? '' : text);
+  for (var i = 0; i < s.length; i++) {
+    var c = s.charCodeAt(i);
+    if (c === 10 || (c >= 32 && c <= 126) || (c >= 160 && c <= 255)) continue;
+    if (WIN_EXTRA_.indexOf(s.charAt(i)) !== -1) continue;
+    return true;
+  }
+  return false;
+}
+
+// Typed text: one kind of new line, no hidden control characters, no more than 500 characters.
+function cleanText(text) {
+  var s = String(text == null ? '' : text).replace(/\r\n?/g, '\n').replace(/\t/g, ' ');
+  s = s.replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, '');
+  s = s.replace(/^\s+|\s+$/g, '');
+  return s.length > 500 ? s.slice(0, 500) : s;
+}
+
+// A typed note's lines, wrapped to the room left on the page. widthOf(s) gives a line's width in the same
+// units as room. Enter always starts a new line; a word too long for the room is broken by letters.
+function wrapLines(text, room, widthOf) {
+  var paras = String(text == null ? '' : text).split('\n'), out = [];
+  for (var p = 0; p < paras.length; p++) {
+    if (!(room > 0)) { out.push(paras[p]); continue; }
+    var words = paras[p].split(' '), line = '';
+    for (var w = 0; w < words.length; w++) {
+      var word = words[w], tryLine = line === '' ? word : line + ' ' + word;
+      if (widthOf(tryLine) <= room) { line = tryLine; continue; }
+      if (line !== '') { out.push(line); line = ''; }
+      while (word.length > 1 && widthOf(word) > room) {
+        var n = 1;
+        while (n < word.length && widthOf(word.slice(0, n + 1)) <= room) n++;
+        out.push(word.slice(0, n)); word = word.slice(n);
+      }
+      line = word;
+    }
+    out.push(line);
+  }
+  return out;
+}
+
+// Text boxes -> rows for the Notes tab: [Order, Page, X %, Y %, Text, When]. Up to 200 per save.
+function noteRows(id, notes, when) {
+  if (Object.prototype.toString.call(notes) !== '[object Array]') return [];
+  var out = [];
+  for (var i = 0; i < notes.length && out.length < 200; i++) {
+    var n = notes[i] || {}, page = Number(n.page);
+    if (!(page >= 1) || Math.floor(page) !== page) continue;
+    var t = cleanText(n.text);
+    if (!t) continue;
+    if (/^[=+\-@]/.test(t)) t = "'" + t;
+    var x = Math.min(1, Math.max(0, Number(n.x) || 0)), y = Math.min(1, Math.max(0, Number(n.y) || 0));
+    out.push([String(id), page, Math.round(x * 1000) / 10, Math.round(y * 1000) / 10, t, when]);
+  }
+  return out;
+}
+
+// Which copy the page starts from: the newest marked copy of this order that is OLDER than the one being made.
+function pickBase(id, names, target) {
+  var prefix = String(id) + '.Marked.', best = null;
+  for (var i = 0; i < (names || []).length; i++) {
+    var n = String(names[i]);
+    if (n.indexOf(prefix) !== 0 || !/^\d{8}_\d{6}\.pdf$/.test(n.slice(prefix.length))) continue;
+    if (n >= target) continue;
+    if (best === null || n > best) best = n;
+  }
+  return best;
+}
+
+// Our own two-finger zoom: new zoom from the finger spread at the start (d0) and now (d), kept between min and max.
+function pinchZoom(z0, d0, d, min, max) {
+  if (!(d0 > 0) || !(d > 0)) return z0;
+  return Math.min(max, Math.max(min, z0 * d / d0));
+}
+
+// Sharpness when zoomed: canvas pixels per page unit = zoom x screen density,
+// capped so one page canvas stays under 'cap' pixels (phones run out of memory past ~16 million).
+function pageRes(w, h, dpr, z, cap) {
+  var want = dpr * z, most = Math.sqrt(cap / (w * h));
+  return Math.round(Math.min(want, most) * 100) / 100;
+}
+
+// Set up: the web page address the owner gives (or Google reports). Only a live Apps Script page counts.
+function pageAddressOk(u) {
+  var s = String(u == null ? '' : u).replace(/^\s+|\s+$/g, '');
+  return /^https:\/\/script\.google\.com\/(a\/macros\/[A-Za-z0-9.\-]+|macros)\/s\/[A-Za-z0-9_\-]+\/exec$/.test(s);
+}
+
+// Set up: a fresh 32-character secret key for an order, from random bytes (signed or not).
+function newKey(bytes) {
+  var abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', out = '';
+  for (var i = 0; i < 32; i++) out += abc.charAt((bytes[i % bytes.length] & 63));
+  return out;
+}
+
+if (typeof module !== 'undefined') module.exports = {
+  markedName: markedName, keyOk: keyOk, splitPath: splitPath, simplify: simplify,
+  svgPath: svgPath, needsFullFont: needsFullFont, cleanText: cleanText, wrapLines: wrapLines, noteRows: noteRows, pickBase: pickBase, pinchZoom: pinchZoom, pageRes: pageRes,
+  pageAddressOk: pageAddressOk, newKey: newKey };
+</script>
+<script type="module">
+// Libraries: fetched from jsDelivr, checked byte-for-byte against pinned hashes, then run from a local blob.
+const LIBS = {
+  pdfjs:  ['https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.min.mjs', 'sha384-6MTG6VynDVMfHzijur0VKc9BdrA6HaXHZd+pK6iGWh2acDj3CibR0CRwHizMoy1N'],
+  worker: ['https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.min.mjs', 'sha384-/+r9qqXFj/8aZJ0d2yiuf6sqAR9T1UyN6NdZoI8cMvzccicdUNx62wDS8JsPedce'],
+  pdflib: ['https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js', 'sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI'],
+  fontkit:['https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js', 'sha384-2p6U+1mmqF10USehFeRiyG2ESG9FwIqN+jxULn5w9jjQIihSn9Pt13dVCn/Hawjn'],
+  font:   ['https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSans.ttf', 'sha384-WWCI8RVJmiZvis8EpwnSyGn7cTtzGfshxkxsg5ZuL9AUFpzKg99zhn/2lkFh2+vG']
+};
+const INK = '#c62828', INK_RGB = [198 / 255, 40 / 255, 40 / 255];
+const PEN_PT = 2.2, TEXT_PT = 13;            // pen width and text size, in PDF points
+const $ = (id) => document.getElementById(id);
+const logEl = $('log'), log = (m) => { logEl.textContent += m + '\n'; };
+
+async function fetchChecked(key) {
+  const [url, sri] = LIBS[key];
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('Could not load ' + key + ' (' + r.status + ')');
+  const buf = await r.arrayBuffer();
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-384', buf));
+  let s = ''; for (const b of d) s += String.fromCharCode(b);
+  if ('sha384-' + btoa(s) !== sri) throw new Error(key + ' failed its integrity check');
+  return buf;
+}
+const blobUrl = (buf) => URL.createObjectURL(new Blob([buf], { type: 'text/javascript' }));
+async function loadScript(key) {
+  const url = blobUrl(await fetchChecked(key));
+  await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = url; s.onload = ok; s.onerror = () => bad(new Error(key + ' did not start')); document.head.appendChild(s); });
+}
+
+function say(text, kind, stay) {
+  const m = $('msg'); m.textContent = text; m.className = kind || ''; m.style.display = 'block';
+  clearTimeout(say.t); if (!stay) say.t = setTimeout(() => { m.style.display = 'none'; }, 2600);
+}
+
+const state = { mode: 'pen', marks: [], pages: [], saved: false, busy: false };
+const changed = () => state.marks.length > 0 && !state.saved;
+function setState() {
+  $('state').textContent = state.saved ? 'Saved' : (state.marks.length ? state.marks.length + (state.marks.length === 1 ? ' mark' : ' marks') : state.pages.length + (state.pages.length === 1 ? ' page' : ' pages'));
+  $('undo').disabled = state.saved || !state.marks.length;
+  $('save').disabled = state.saved || state.busy || !state.marks.length;
+}
+function setMode(m) {
+  state.mode = m;
+  $('pen').classList.toggle('on', m === 'pen');
+  $('text').classList.toggle('on', m === 'text');
+  document.body.classList.toggle('move', m === 'move');
+}
+
+// Draw one stroke onto a page's ink layer (screen pixels).
+function paintStroke(pg, mk) {
+  const c = pg.ink.getContext('2d');
+  c.save(); c.scale(pg.res, pg.res);
+  c.strokeStyle = INK; c.lineWidth = PEN_PT * pg.cssPerPt; c.lineCap = 'round'; c.lineJoin = 'round';
+  c.beginPath();
+  mk.css.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]));
+  if (mk.css.length === 1) c.lineTo(mk.css[0][0] + 0.1, mk.css[0][1]);
+  c.stroke(); c.restore();
+}
+function repaint(pg) {
+  pg.ink.getContext('2d').clearRect(0, 0, pg.ink.width, pg.ink.height);
+  state.marks.filter((m) => m.type === 'stroke' && m.pg === pg).forEach((m) => paintStroke(pg, m));
+}
+
+let live = null;   // the line being drawn right now, so a second finger anywhere can cancel it
+
+function wirePen(pg) {
+  let cur = null, pid = null;
+  const drop = () => { cur = null; live = null; repaint(pg); };
+  const at = (e) => { const r = pg.el.getBoundingClientRect(); return [(e.clientX - r.left) / Z, (e.clientY - r.top) / Z]; };
+  pg.ink.addEventListener('pointerdown', (e) => {
+    if (state.saved) return;
+    if (state.mode === 'text') { addText(pg, at(e)); e.preventDefault(); return; }
+    if (state.mode !== 'pen' || cur) { if (cur) drop(); return; }
+    pid = e.pointerId; pg.ink.setPointerCapture(pid);
+    cur = { type: 'stroke', pg, css: [at(e)] }; live = drop; e.preventDefault();
+  });
+  pg.ink.addEventListener('pointermove', (e) => {
+    if (!cur || e.pointerId !== pid) return;
+    const p = at(e), last = cur.css[cur.css.length - 1];
+    if (Math.abs(p[0] - last[0]) + Math.abs(p[1] - last[1]) < 1.5) return;
+    cur.css.push(p);
+    const c = pg.ink.getContext('2d'); c.save(); c.scale(pg.res, pg.res);
+    c.strokeStyle = INK; c.lineWidth = PEN_PT * pg.cssPerPt; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(last[0], last[1]); c.lineTo(p[0], p[1]); c.stroke(); c.restore();
+    e.preventDefault();
+  });
+  const end = (e) => {
+    if (!cur || e.pointerId !== pid) return;
+    cur.css = simplify(cur.css, 0.6);
+    state.marks.push(cur); cur = null; live = null; repaint(pg); setState();
+  };
+  pg.ink.addEventListener('pointerup', end);
+  pg.ink.addEventListener('pointercancel', () => { if (cur) drop(); });
+}
+
+// A typed note: a box on the page (true printed size) you can drag by its grip; you type in the big box at the top.
+// Long notes wrap to the room left on the page (on screen as a preview; the PDF wraps again with its own font).
+const measure = document.createElement('canvas').getContext('2d');
+const noteRoom = (pg, x) => Math.max(40, pg.w - x - 8);   // page px from the note's left edge to the page edge
+function noteLines(mk) {
+  measure.font = (TEXT_PT * mk.pg.cssPerPt) + 'px Helvetica, Arial, sans-serif';
+  return wrapLines(mk.text, noteRoom(mk.pg, mk.x), (s) => measure.measureText(s).width);
+}
+let editing = null;
+function addText(pg, p) {
+  const box = document.createElement('div'); box.className = 'tb';
+  const grip = document.createElement('div'); grip.className = 'grip';
+  const txt = document.createElement('span'); txt.className = 'txt';
+  txt.style.fontSize = (TEXT_PT * pg.cssPerPt) + 'px';
+  box.append(grip, txt); pg.inner.appendChild(box);
+  const mk = { type: 'text', pg, box, txt, text: '', x: p[0], y: p[1] };
+  mk.place = () => { box.style.left = (mk.x - 22) + 'px'; box.style.top = (mk.y - 2) + 'px'; if (mk.text) txt.textContent = noteLines(mk).join('\n'); };
+  mk.place();
+  box.addEventListener('click', (e) => { if (e.target !== grip && !state.saved) openEdit(mk); });
+  let drag = null;
+  grip.addEventListener('pointerdown', (e) => { if (state.saved) return; drag = { x: e.clientX / Z - mk.x, y: e.clientY / Z - mk.y }; grip.setPointerCapture(e.pointerId); e.preventDefault(); e.stopPropagation(); });
+  grip.addEventListener('pointermove', (e) => { if (!drag) return; mk.x = Math.max(22, Math.min(pg.w - 30, e.clientX / Z - drag.x)); mk.y = Math.max(2, Math.min(pg.h - 16, e.clientY / Z - drag.y)); mk.place(); });
+  grip.addEventListener('pointerup', () => { drag = null; });
+  state.marks.push(mk); setState(); setMode('pen');
+  openEdit(mk);
+}
+function openEdit(mk) {
+  editing = mk; mk.box.classList.remove('done');
+  $('note').value = mk.text; $('edit').style.display = 'flex';
+  $('note').focus();
+}
+function closeEdit() {
+  const mk = editing; if (!mk) return;
+  editing = null; $('edit').style.display = 'none'; $('note').blur();
+  mk.text = cleanText($('note').value);
+  if (!mk.text) { mk.box.remove(); state.marks = state.marks.filter((m) => m !== mk); }
+  else { mk.txt.textContent = noteLines(mk).join('\n'); mk.box.classList.add('done'); }
+  setState();
+}
+// Our own zoom. The browser's page zoom is off (html touch-action + no gesture events), so the
+// bar, the typing panel and the messages never zoom. Two fingers zoom and move the pages only.
+const ZMIN = 1, ZMAX = 4, CAP = 5e6;   // CAP: most pixels in one page canvas (phone memory)
+let Z = 1, pinch = null;
+document.addEventListener('gesturestart', (e) => e.preventDefault());   // iPhone Safari's own pinch
+function setZoom(z) {
+  Z = z;
+  state.pages.forEach((pg) => {
+    pg.el.style.width = (pg.w * z) + 'px'; pg.el.style.height = (pg.h * z) + 'px';
+    pg.inner.style.transform = z === 1 ? '' : 'scale(' + z + ')';
+  });
+}
+const two = (t) => { const a = t[0], b = t[1]; return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 }; };
+document.addEventListener('touchstart', (e) => {
+  if (e.touches.length !== 2 || !state.pages.length) return;
+  if (live) live();
+  const m = two(e.touches);
+  let pg = state.pages[0], best = Infinity;
+  state.pages.forEach((p) => { const r = p.el.getBoundingClientRect(); const dy = m.y < r.top ? r.top - m.y : m.y > r.bottom ? m.y - r.bottom : 0; if (dy < best) { best = dy; pg = p; } });
+  const r = pg.el.getBoundingClientRect();
+  pinch = { z0: Z, d0: m.d, pg, fx: (m.x - r.left) / r.width, fy: (m.y - r.top) / r.height };
+  e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchmove', (e) => {
+  if (!pinch || e.touches.length < 2) return;
+  e.preventDefault();
+  const m = two(e.touches);
+  setZoom(pinchZoom(pinch.z0, pinch.d0, m.d, ZMIN, ZMAX));
+  const r = pinch.pg.el.getBoundingClientRect();   // keep the same spot of the page under the fingers
+  $('pages').scrollBy(r.left + pinch.fx * r.width - m.x, r.top + pinch.fy * r.height - m.y);
+}, { passive: false });
+document.addEventListener('touchend', (e) => { if (pinch && e.touches.length < 2) { pinch = null; sharpen(); } });
+document.addEventListener('touchcancel', () => { if (pinch) { pinch = null; sharpen(); } });
+
+// After a zoom (or scroll), redraw the pages on screen at the sharper size; pages off screen go back to normal.
+async function sharpen() {
+  const dpr = window.devicePixelRatio || 1, H = window.innerHeight;
+  for (const pg of state.pages) {
+    const r = pg.el.getBoundingClientRect(), near = r.bottom > -H && r.top < 2 * H;
+    const res = near ? pageRes(pg.w, pg.h, dpr, Z, CAP) : Math.min(dpr, pageRes(pg.w, pg.h, dpr, 1, CAP));
+    if (Math.abs(res - pg.res) < 0.05) continue;
+    const job = pg.job = {};
+    const art = document.createElement('canvas');
+    art.width = Math.floor(pg.w * res); art.height = Math.floor(pg.h * res);
+    await pg.page.render({ canvas: art, viewport: pg.page.getViewport({ scale: pg.vp.scale * res }) }).promise;
+    if (pg.job !== job) continue;                   // a newer redraw took over
+    art.className = 'art'; pg.art.replaceWith(art); pg.art = art;
+    pg.ink.width = art.width; pg.ink.height = art.height; pg.res = res; repaint(pg);
+  }
+}
+$('pages').addEventListener('scroll', () => { clearTimeout(sharpen.t); sharpen.t = setTimeout(sharpen, 250); }, { passive: true });
+$('note').addEventListener('input', () => { if (editing) editing.txt.textContent = $('note').value; });
+$('done').addEventListener('click', closeEdit);
+
+(async () => {
+  try {
+    $('title').textContent = ORDER.title;
+    document.title = 'Mark up - ' + ORDER.title;
+    const pdfjs = await import(blobUrl(await fetchChecked('pdfjs')));
+    try { const w = blobUrl(await fetchChecked('worker')); pdfjs.GlobalWorkerOptions.workerSrc = w; new Worker(w, { type: 'module' }).terminate(); }
+    catch (e) { log('worker: ' + e.message); }
+    const bin = atob(ORDER.pdf); const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    state.bytes = bytes;
+    const pdf = await pdfjs.getDocument({ data: bytes.slice() }).promise;
+    const holder = $('pages'), dpr = window.devicePixelRatio || 1;
+    const cssW = Math.min(holder.clientWidth - 12, 1000);
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const page = await pdf.getPage(n);
+      const vp1 = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: cssW / vp1.width });
+      const el = document.createElement('div'); el.className = 'pg';
+      el.style.width = vp.width + 'px'; el.style.height = vp.height + 'px';
+      const inner = document.createElement('div'); inner.className = 'in';
+      inner.style.width = vp.width + 'px'; inner.style.height = vp.height + 'px';
+      const art = document.createElement('canvas'), ink = document.createElement('canvas'); ink.className = 'ink';
+      const res = pageRes(vp.width, vp.height, dpr, 1, CAP);
+      [art, ink].forEach((c) => { c.width = Math.floor(vp.width * res); c.height = Math.floor(vp.height * res); });
+      inner.append(art, ink); el.appendChild(inner); holder.appendChild(el);
+      const pg = { n, el, inner, art, ink, page, vp, res, w: vp.width, h: vp.height, cssPerPt: vp.scale, rotate: page.rotate };
+      state.pages.push(pg);
+      await page.render({ canvas: art, viewport: page.getViewport({ scale: vp.scale * res }) }).promise;
+      wirePen(pg);
+    }
+    setState();
+    ['pen', 'text', 'undo', 'save'].forEach((b) => { $(b).disabled = false; });
+    setState();
+    $('pen').onclick = () => setMode(state.mode === 'pen' ? 'move' : 'pen');
+    $('text').onclick = () => { setMode('text'); say('Tap where the note goes'); };
+    $('undo').onclick = () => {
+      const m = state.marks.pop(); if (!m) return;
+      if (m.type === 'text') { if (editing === m) { editing = null; $('edit').style.display = 'none'; } m.box.remove(); } else repaint(m.pg);
+      setState();
+    };
+    $('save').onclick = save;
+    window.addEventListener('beforeunload', (e) => { if (changed()) { e.preventDefault(); e.returnValue = ''; } });
+    if (state.mode === 'pen') say('Draw with one finger. Two fingers to zoom. Tap Pen to scroll.');
+  } catch (e) {
+    log('FAILED: ' + ((e && e.stack) || e)); logEl.style.display = 'block';
+    $('state').textContent = 'Could not open';
+    say('This order could not be opened. Close and try again.', 'bad', true);
+  }
+})();
+
+async function save() {
+  if (state.busy || state.saved) return;
+  closeEdit();
+  if (!state.marks.length) return;
+  state.busy = true; setState(); $('save').textContent = 'Saving...';
+  say('Saving...', '', true);
+  try {
+    if (!window.PDFLib) await loadScript('pdflib');
+    const { PDFDocument, StandardFonts, rgb, degrees } = window.PDFLib;
+    const doc = await PDFDocument.load(state.bytes);
+    const texts = state.marks.filter((m) => m.type === 'text');
+    let font = null, full = null, fk = null;
+    if (texts.some((m) => needsFullFont(m.text))) {
+      await loadScript('fontkit');
+      const fbuf = await fetchChecked('font');
+      doc.registerFontkit(window.fontkit);
+      full = await doc.embedFont(fbuf, { subset: true });
+      fk = window.fontkit.create(new Uint8Array(fbuf));
+    }
+    font = await doc.embedFont(StandardFonts.Helvetica);
+    const ink = rgb(INK_RGB[0], INK_RGB[1], INK_RGB[2]);
+    const notes = [];
+    for (const m of state.marks) {
+      const page = doc.getPage(m.pg.n - 1), vp = m.pg.vp;
+      if (m.type === 'stroke') {
+        const pts = m.css.map((p) => vp.convertToPdfPoint(p[0], p[1]));
+        page.drawSvgPath(svgPath(pts, 0, 0), { x: 0, y: 0, borderColor: ink, borderWidth: PEN_PT });
+      } else {
+        let t = cleanText(m.text); if (!t) continue;
+        let f = font;
+        if (needsFullFont(t)) { f = full; t = Array.from(t).filter((ch) => ch === '\n' || fk.hasGlyphForCodePoint(ch.codePointAt(0))).join(''); }
+        const topLeft = vp.convertToPdfPoint(m.x, m.y);
+        wrapLines(t, noteRoom(m.pg, m.x) / m.pg.cssPerPt, (s) => f.widthOfTextAtSize(s, TEXT_PT)).forEach((line, i) => {
+          if (!line) return;
+          const off = TEXT_PT * (0.85 + i * 1.2);
+          const r = m.pg.rotate % 360;
+          const at = r === 90 ? [topLeft[0] + off, topLeft[1]] : r === 180 ? [topLeft[0], topLeft[1] + off] : r === 270 ? [topLeft[0] - off, topLeft[1]] : [topLeft[0], topLeft[1] - off];
+          page.drawText(line, { x: at[0], y: at[1], size: TEXT_PT, font: f, color: ink, rotate: degrees(r) });
+        });
+        notes.push({ page: m.pg.n, x: m.x / m.pg.w, y: m.y / m.pg.h, text: t });
+      }
+    }
+    const out = await doc.save();
+    let b64 = ''; for (let i = 0; i < out.length; i += 0x8000) b64 += String.fromCharCode.apply(null, out.subarray(i, i + 0x8000));
+    b64 = btoa(b64);
+    const res = await new Promise((ok, bad) => google.script.run.withSuccessHandler(ok).withFailureHandler(bad).markupSave(ORDER.id, ORDER.k, ORDER.f, b64, notes));
+    state.saved = true; state.busy = false;
+    document.querySelectorAll('.tb').forEach((b) => b.classList.add('done'));
+    $('save').classList.add('saved'); $('save').innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>Saved';
+    setState(); setMode('move');
+    say('Saved. Close this page to go back. If you added text, tap ↻ on the order to see it in Notes.', 'ok', true);
+    log('saved ' + res.name + ' ' + res.bytes + ' bytes');
+  } catch (e) {
+    state.busy = false; setState(); $('save').innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>Save';
+    log('SAVE FAILED: ' + ((e && e.stack) || e));
+    say('Not saved - ' + ((e && e.message) || 'something went wrong') + '. Try Save again.', 'bad', true);
+  }
+}
+</script>
+</body>
+</html>
