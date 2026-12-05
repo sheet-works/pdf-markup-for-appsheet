@@ -4,6 +4,8 @@ Draw on and type notes on a PDF from inside an AppSheet app, and get the marked-
 
 Built for a question on the AppSheet community forum ("PDF editing in-app", thread 417111): inspectors needed to open a customer's order PDF on site, mark it up, and have the app point at the marked copy by itself.
 
+![Mark up order, draw, type a note, Save, back in the app](screenshots/0%20how%20it%20works.gif)
+
 ![Mark-up page](screenshots/1%20mark-up%20page.png)
 
 ## What it does
