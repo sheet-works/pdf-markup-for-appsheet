@@ -23,7 +23,7 @@ It takes two copies, because AppSheet's copy brings the app but not the sheet's 
 
 1. Copy the sheet (this brings the script): https://docs.google.com/spreadsheets/d/13NU9mZs8p0yeHJV8yDY7mLN7tS6PYPHuOwyF5Bl288Y/copy
 2. Copy the app and press **Copy and Customize**: https://www.appsheet.com/templates?appGuidString=d632a9e1-955c-4542-a45f-0066336173d4
-3. In the app copy, point both tables at the sheet from step 1: **Data > Notes > Table settings > Source Path > browse for more data > Google Sheets**, pick your copy, set the worksheet to **Notes**, **Done**. Same for **Orders** (worksheet **Orders**). Then **Save** before leaving the editor.
+3. In the app copy, point both tables at the sheet from step 1: **Data > Notes > Table settings > Storage > Source Path > browse for more data > Google Sheets**, pick your copy, set the worksheet to **Notes**, **Done**. Same for **Orders** (worksheet **Orders**). Then **Save** before leaving the editor.
 4. In your copied sheet: **Extensions > Apps Script > Deploy > New deployment > Deploy**. The settings are already filled in (Web app, Execute as: Me, Who has access: Anyone).
    Google then shows "Google hasn't verified this app". That's normal for a script you own and haven't published: **Advanced > Go to PDF markup (unsafe) > Allow**.
 5. **Deploy > Manage deployments**, and under Web app press **Copy**. Back in the sheet: **PDF markup > Set up**, paste, **OK**. This saves the page address, gives every order its own secret key and puts the sample PDFs in place.
@@ -31,7 +31,7 @@ It takes two copies, because AppSheet's copy brings the app but not the sheet's 
 
 ## How it works
 
-- The sheet's own Apps Script serves the mark-up page as a web app that runs as the sheet's owner. The PDF is read from and saved to the app's own Drive folder by that script. There's no outside server and no API plan. It works on a free AppSheet account.
+- The sheet's own Apps Script serves the mark-up page as a web app that runs as the sheet's owner. The PDF is read from and saved to the app's own Drive folder by that script. Nobody else's server handles your data, and there's no API plan. It works on a free AppSheet account.
 - The page draws the PDF with PDF.js and writes the marks into the PDF with pdf-lib, inside the browser. Those libraries are loaded from jsDelivr, and each file is checked against a fixed SHA-384 hash before it runs. The customer's document only travels between the device and the owner's Google account.
 - The app's grouped action first sets **Marked** to the new file name, then opens the page with that name. The page fills that file on Save. That's why the app shows the new copy without a sync.
 - Every order has its own 32-character key in its link. The page only opens the order the key belongs to, and only writes a file named for that order.
@@ -47,7 +47,7 @@ If you'd rather not copy the app, `share/Code.gs` and `share/Page.html` are the 
 - On free Google accounts, Google puts a bar at the top of the page: "This application was created by a Google Apps Script user". You can close it. It can't be removed.
 - The marked PDF shows in the app straight away. Typed notes show in the Notes list after a sync.
 - Deploying and the "unverified" screen happen once per copy.
-- On Android, if Chrome on the phone is signed in to more than one Google account, Google can show "Page not found" instead of the mark-up page. That's a known Google Apps Script issue, not AppSheet. With Chrome signed in to one account it opens fine.
+- If the browser is signed in to more than one Google account, Google can show "Page not found" instead of the mark-up page. That's a known Google Apps Script issue, not AppSheet. Seen on an Android phone whose Chrome had two accounts; it opened fine with no second account. A desktop browser with two accounts may do the same.
 - The app's Open mark up page action ends its link with `&go=1` so the link doesn't end in `.pdf`. Without that, the AppSheet Android app downloads the link as a PDF instead of opening the page. Keep it if you copy the action into your own app.
 - Anyone who has an order's Mark up link can open and mark up that one order. Treat the link like the order itself.
 
@@ -56,7 +56,7 @@ If you'd rather not copy the app, `share/Code.gs` and `share/Page.html` are the 
 - iPhone, AppSheet app: draw, zoom, typed note, save.
 - Mac, Chrome, AppSheet in the browser: opens in a new tab, save, Marked updates with no sync.
 - Mac, Brave with Shields on: opens, save, Marked updates with no sync.
-- Android (Samsung): the page opens and saves. From the AppSheet Android app it hit the two-accounts issue under Limits on a phone whose Chrome has two Google accounts.
+- Android (Samsung), AppSheet app: works, apart from the two-accounts limit above (that phone's Chrome had two accounts).
 - A cold copy from a second Google account using the steps above: deploy, Set up, mark up and save all worked, and Marked updated with no sync.
 
 Not yet tested: Windows, and the AppSheet Android app on a phone with one Google account in Chrome.
